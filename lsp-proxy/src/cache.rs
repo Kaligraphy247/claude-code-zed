@@ -65,7 +65,29 @@ impl DiagnosticCache {
         let mut hasher = Sha256::new();
         hasher.update(workspace_root.as_bytes());
         let hash = format!("{:x}", hasher.finalize());
-        let workspace_hash = hash[..16].to_string();
+        let hash_prefix = &hash[..16];
+
+        // Extract workspace name from path and normalize it
+        let workspace_name = workspace_root
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .unwrap_or("unknown");
+
+        // Normalize workspace name: replace unsupported chars with underscore
+        let normalized_name: String = workspace_name
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || c == '-' || c == '_' || c == '.' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+
+        // Format: <hash>--<normalized-name>
+        let workspace_hash = format!("{}--{}", hash_prefix, normalized_name);
 
         debug!("Workspace root: {}", workspace_root);
         debug!("Workspace hash: {}", workspace_hash);
@@ -177,8 +199,8 @@ impl DiagnosticCache {
     fn save_cache(&self) -> Result<()> {
         let cache_path = self.cache_file_path()?;
 
-        let json = serde_json::to_string_pretty(&self.cache)
-            .context("Failed to serialize cache")?;
+        let json =
+            serde_json::to_string_pretty(&self.cache).context("Failed to serialize cache")?;
 
         fs::write(&cache_path, json).context("Failed to write cache file")?;
 
