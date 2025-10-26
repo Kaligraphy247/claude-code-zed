@@ -1,5 +1,5 @@
 [workspace]
-members = ["claude-code-extension", "claude-code-server"]
+members = ["claude-code-extension", "claude-code-server", "lsp-proxy"]
 resolver = "2"
 
 [workspace.dependencies]
@@ -12,5 +12,5 @@ futures-util = "0.3"
 tower-lsp = "0.20"
 anyhow = "1.0"
 tracing = "0.1"
-tracing-subscriber = "0.3"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4.0", features = ["derive"] }
