@@ -53,6 +53,7 @@ pub type NotificationReceiver = broadcast::Receiver<JsonRpcNotification>;
 #[derive(Debug)]
 pub struct ClaudeCodeLanguageServer {
     client: Client,
+    #[allow(dead_code)]
     worktree: Option<PathBuf>,
     notification_sender: Option<Arc<NotificationSender>>,
 }
