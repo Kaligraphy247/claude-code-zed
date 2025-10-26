@@ -5,9 +5,11 @@ use tracing::{error, info};
 
 mod lsp;
 mod mcp;
+mod stdio;
 mod websocket;
 
 use lsp::{run_lsp_server, run_lsp_server_with_notifications};
+use stdio::run_stdio_server;
 use websocket::{run_websocket_server, run_websocket_server_with_notifications};
 
 #[derive(Parser)]
@@ -49,6 +51,8 @@ enum Mode {
         #[arg(long)]
         worktree: Option<PathBuf>,
     },
+    /// Run as MCP server with stdio transport
+    Stdio,
 }
 
 #[tokio::main]
@@ -94,6 +98,7 @@ async fn main() -> Result<()> {
             let worktree_path = cli.worktree.or(worktree);
             run_hybrid_server(port, worktree_path).await
         }
+        Some(Mode::Stdio) => run_stdio_server().await,
         None => {
             // Default mode: try to detect what we should run based on arguments
             if cli.worktree.is_some() {

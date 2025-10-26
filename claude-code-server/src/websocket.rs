@@ -17,7 +17,7 @@ use tokio_tungstenite::{
 use tracing::{debug, error, info, warn};
 use uuid::Uuid;
 
-use crate::lsp::NotificationReceiver;
+use crate::lsp::{JsonRpcNotification, NotificationReceiver};
 use crate::mcp::{MCPRequest, MCPResponse, MCPServer};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -106,7 +106,7 @@ pub async fn run_websocket_server_with_notifications(
     while let Ok((stream, peer_addr)) = listener.accept().await {
         info!("New connection from {}", peer_addr);
         let auth_token_clone = auth_token.clone();
-        let notification_receiver_clone = if let Some(ref mut receiver) = notification_receiver {
+        let notification_receiver_clone: Option<NotificationReceiver> = if let Some(ref mut receiver) = notification_receiver {
             Some(receiver.resubscribe())
         } else {
             None
@@ -245,7 +245,7 @@ async fn handle_websocket_connection(
             // Handle IDE notifications
             notification = async {
                 if let Some(ref mut receiver) = notification_receiver {
-                    receiver.recv().await
+                    receiver.recv().await as std::result::Result<JsonRpcNotification, _>
                 } else {
                     std::future::pending().await
                 }

@@ -1,30 +1,22 @@
-use sha2::{Digest, Sha256};
-
-/// Calculate workspace hash from workspace root path
+/// Calculate workspace identifier from workspace root path
 ///
 /// This uses the same algorithm across all components to ensure consistency.
-/// Format: `<16-char-sha256-hash>--<normalized-workspace-name>`
+/// Returns just the normalized workspace name (no hash prefix).
 ///
 /// # Arguments
 /// * `workspace_root` - The absolute path to the workspace root
 ///
 /// # Returns
-/// A string in the example format: `912e60d598497dfb--claude-code-zed`
+/// A string with the normalized workspace name: `claude-code-zed`
 ///
 /// # Example
 /// ```
 /// use claude_code_shared_utils::calculate_workspace_hash;
 ///
-/// let hash = calculate_workspace_hash("/Users/james/projects/my-project");
-/// // Returns something like: "a1b2c3d4e5f6g7h8--my-project"
+/// let name = calculate_workspace_hash("/home/user/projects/my-project");
+/// // Returns: "my-project"
 /// ```
 pub fn calculate_workspace_hash(workspace_root: &str) -> String {
-    // Hash the workspace root path
-    let mut hasher = Sha256::new();
-    hasher.update(workspace_root.as_bytes());
-    let hash = format!("{:x}", hasher.finalize());
-    let hash_prefix = &hash[..16];
-
     // Extract workspace name from path
     let workspace_name = workspace_root
         .trim_end_matches('/')
@@ -44,8 +36,7 @@ pub fn calculate_workspace_hash(workspace_root: &str) -> String {
         })
         .collect();
 
-    // Format: <hash>--<normalized-name>
-    format!("{}--{}", hash_prefix, normalized_name)
+    normalized_name
 }
 
 #[cfg(test)]
@@ -54,26 +45,21 @@ mod tests {
 
     #[test]
     fn test_workspace_hash_format() {
-        let hash = calculate_workspace_hash("/Users/james/projects/my-project");
+        let hash = calculate_workspace_hash("/home/user/projects/my-project");
 
-        // Should contain --
-        assert!(hash.contains("--"));
-
-        // Should have hash prefix (16 chars) + -- (2 chars) + name
-        assert!(hash.len() > 18);
-
-        // Should end with normalized name
-        assert!(hash.ends_with("my-project"));
+        // Should return just the normalized workspace name
+        assert_eq!(hash, "my-project");
     }
 
     #[test]
     fn test_workspace_hash_consistency() {
-        let path = "/Users/james/projects/test";
+        let path = "/home/user/projects/test";
         let hash1 = calculate_workspace_hash(path);
         let hash2 = calculate_workspace_hash(path);
 
         // Same input should produce same hash
         assert_eq!(hash1, hash2);
+        assert_eq!(hash1, "test");
     }
 
     #[test]
@@ -81,7 +67,7 @@ mod tests {
         let hash = calculate_workspace_hash("/path/to/my project with spaces");
 
         // Spaces should be replaced with underscores
-        assert!(hash.ends_with("my_project_with_spaces"));
+        assert_eq!(hash, "my_project_with_spaces");
     }
 
     #[test]
@@ -89,6 +75,14 @@ mod tests {
         let hash = calculate_workspace_hash("/path/to/project@#$%");
 
         // Special chars should be replaced with underscores
-        assert!(hash.ends_with("project____"));
+        assert_eq!(hash, "project____");
+    }
+
+    #[test]
+    fn test_single_char_workspace() {
+        let hash = calculate_workspace_hash("/home/user/projects/a");
+
+        // Should handle single character workspace names
+        assert_eq!(hash, "a");
     }
 }

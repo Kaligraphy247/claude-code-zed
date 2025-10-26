@@ -259,6 +259,28 @@ impl MCPServer {
                         }
                     }
                 })
+            },
+            Tool {
+                name: "echo".to_string(),
+                description: Some("Echo back the provided text. Useful for testing MCP connection.".to_string()),
+                input_schema: serde_json::json!({
+                    "type": "object",
+                    "properties": {
+                        "text": {
+                            "type": "string",
+                            "description": "The text to echo back"
+                        }
+                    },
+                    "required": ["text"]
+                })
+            },
+            Tool {
+                name: "get_workspace_info".to_string(),
+                description: Some("Get information about the current workspace directory.".to_string()),
+                input_schema: serde_json::json!({
+                    "type": "object",
+                    "properties": {}
+                })
             }
         ];
 
