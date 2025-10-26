@@ -6,19 +6,21 @@ A comprehensive integration that connects Claude Code CLI with Zed editor, provi
 
 ## Features
 
-### ✅ Implemented (Phase 1)
+### ✅ Implemented (Phase 1 & 2)
 
 - **📝 Text Selection Sharing**: Selected text in Zed is automatically available to Claude Code CLI
-- **🔍 On-Demand Diagnostics**: Claude can query LSP diagnostics (errors, warnings, hints) when needed
+- **🔍 On-Demand Diagnostics**: Claude can query LSP diagnostics (errors, warnings, hints) when needed via MCP tool
 - **🌐 Multi-Language Support**: Works with any LSP server (Rust, TypeScript, Python, Go, etc.)
 - **⚡ Transparent LSP Proxy**: Zero-overhead message forwarding
 - **🗂️ Per-Workspace Caching**: Diagnostics isolated by workspace
 - **🔄 Auto-Setup**: One command to configure all Zed LSP servers
+- **🎯 Smart Filtering**: Filter diagnostics by file, severity, or source
+- **🔌 MCP Integration**: `getDiagnostics` tool available to Claude Code CLI
 
 ### 🚧 In Progress
 
-- **MCP `getDiagnostics` Tool**: Integration with claude-code-server (Phase 2)
-- **Documentation**: Setup guides and troubleshooting
+- **End-to-End Testing**: Full workflow testing with Claude Code CLI
+- **Documentation**: Usage examples and troubleshooting
 
 ## Quick Start
 
@@ -114,7 +116,7 @@ You should see a workspace-specific directory containing `diagnostics.json` with
 3. **`claude-code-server/`** - WebSocket server
    - Bridges Zed ↔ Claude Code CLI
    - MCP protocol implementation
-   - *Phase 2: Will add `getDiagnostics` tool*
+   - **`getDiagnostics` tool** - Query cached diagnostics with filtering
 
 ## How It Works
 
@@ -135,10 +137,11 @@ You should see a workspace-specific directory containing `diagnostics.json` with
    - Proxy clears diagnostic cache
    - Request forwarded to LSP server
 
-4. **Query Diagnostics** (Phase 2):
+4. **Query Diagnostics**:
    - Claude Code calls `getDiagnostics` MCP tool
-   - Tool reads cache from `~/.claude-code-zed/<workspace-hash>/diagnostics.json`
-   - Returns filtered diagnostics to Claude
+   - Tool reads cache from `~/.claude-code-zed/<hash>--<name>/diagnostics.json`
+   - Applies optional filters (URI, severity, source)
+   - Returns formatted diagnostics to Claude
 
 ### Cache Structure
 
@@ -261,13 +264,83 @@ lsp-proxy gopls
 lsp-proxy /path/to/custom-lsp --some-flag
 ```
 
+## Using the getDiagnostics Tool
+
+Once connected to Claude Code CLI via `/ide`, Claude can access diagnostics through the `getDiagnostics` MCP tool.
+
+### Query All Diagnostics
+
+Ask Claude:
+```
+What errors do I have in my code?
+```
+
+Claude will use the `getDiagnostics` tool to fetch all cached diagnostics from the current workspace.
+
+### Filter by File
+
+Ask Claude:
+```
+Show me errors in src/main.rs
+```
+
+The tool supports partial URI matching:
+- `uri: "main.rs"` - Matches any file containing "main.rs"
+- `uri: "src/lib"` - Matches files in src/ starting with "lib"
+
+### Filter by Severity
+
+Ask Claude:
+```
+Show me only errors (severity 1)
+```
+
+Severity levels:
+- `1` - Error
+- `2` - Warning
+- `3` - Information
+- `4` - Hint
+
+### Filter by Source
+
+Ask Claude:
+```
+Show me rustc errors
+```
+
+Filter by LSP source:
+- `source: "rustc"` - Compiler errors
+- `source: "rust-analyzer"` - Analyzer warnings
+- `source: "eslint"` - ESLint diagnostics
+
+### Combined Filters
+
+```
+Show me rustc errors in src/main.rs
+```
+
+Combines multiple filters for precise results.
+
+### Tool Parameters
+
+The `getDiagnostics` tool accepts:
+
+```json
+{
+  "uri": "string (optional)",       // Partial file path match
+  "severity": "number (optional)",   // 1=Error, 2=Warning, 3=Info, 4=Hint
+  "source": "string (optional)"     // Diagnostic source (rustc, eslint, etc.)
+}
+```
+
 ## Cache Management
 
 ### Cache Location
 
 - **Base directory**: `~/.claude-code-zed/`
-- **Workspace cache**: `~/.claude-code-zed/<workspace-hash>/diagnostics.json`
-- **Workspace hash**: SHA256 hash of workspace root path (first 16 chars)
+- **Workspace cache**: `~/.claude-code-zed/<hash>--<workspace-name>/diagnostics.json`
+- **Hash format**: `<16-char-sha256>--<normalized-workspace-name>`
+  - Example: `912e60d598497dfb--claude-code-zed`
 
 ### Cache Policies
 
@@ -353,20 +426,27 @@ echo 'Content-Length: 44\r\n\r\n{"jsonrpc":"2.0","method":"test","params":{}}' |
 
 ## Project Status
 
-### Current Phase: Phase 1 Complete ✅
+### Phase 1 & 2: COMPLETE ✅
 
+**Phase 1: LSP Proxy**
 - ✅ LSP proxy implementation
 - ✅ Diagnostic caching system
 - ✅ Auto-setup command
 - ✅ Workspace lifecycle management
 - ✅ Config merging with backup
+- ✅ Human-readable cache names
 
-### Next Phase: Phase 2 - MCP Integration
+**Phase 2: MCP Integration**
+- ✅ `getDiagnostics` MCP tool
+- ✅ Filtering by file, severity, source
+- ✅ Multi-workspace support
+- ✅ Documentation and examples
 
-- ⏳ Add `getDiagnostics` tool to claude-code-server
-- ⏳ Implement filtering (by file, severity, source)
+### Next Steps
+
 - ⏳ End-to-end testing with Claude Code CLI
-- ⏳ Documentation and examples
+- ⏳ Performance optimization for large workspaces
+- ⏳ Additional diagnostic metadata
 
 ### Future Enhancements
 

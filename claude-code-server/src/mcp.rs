@@ -90,6 +90,125 @@ impl MCPServer {
         Self { capabilities }
     }
 
+    /// Get diagnostics from the lsp-proxy cache for the current workspace
+    async fn get_diagnostics_from_cache(
+        uri_filter: Option<&str>,
+        severity_filter: Option<u64>,
+        source_filter: Option<&str>,
+    ) -> Result<Vec<Value>> {
+        use sha2::{Digest, Sha256};
+        use std::fs;
+
+        // Get current workspace root
+        let workspace_root = std::env::current_dir()?
+            .to_string_lossy()
+            .to_string();
+
+        // Calculate workspace hash (same algorithm as lsp-proxy)
+        let mut hasher = Sha256::new();
+        hasher.update(workspace_root.as_bytes());
+        let hash = format!("{:x}", hasher.finalize());
+        let hash_prefix = &hash[..16];
+
+        // Extract and normalize workspace name
+        let workspace_name = workspace_root
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .unwrap_or("unknown");
+
+        let normalized_name: String = workspace_name
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || c == '-' || c == '_' || c == '.' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+
+        let workspace_hash = format!("{}--{}", hash_prefix, normalized_name);
+
+        debug!("Looking for diagnostics in workspace: {}", workspace_hash);
+
+        // Find cache directory for THIS workspace only
+        let home =
+            dirs::home_dir().ok_or_else(|| anyhow::anyhow!("Failed to get home directory"))?;
+        let cache_dir = home.join(".claude-code-zed").join(&workspace_hash);
+
+        if !cache_dir.exists() {
+            info!("No diagnostics cache found for workspace: {}", workspace_hash);
+            return Ok(vec![]);
+        }
+
+        let diagnostics_file = cache_dir.join("diagnostics.json");
+        if !diagnostics_file.exists() {
+            info!("No diagnostics file found at: {:?}", diagnostics_file);
+            return Ok(vec![]);
+        }
+
+        // Read and parse diagnostics file for THIS workspace
+        let content = fs::read_to_string(&diagnostics_file)?;
+        let cache: std::collections::HashMap<String, Value> = serde_json::from_str(&content)?;
+
+        let mut all_diagnostics = Vec::new();
+
+        // Process each file's diagnostics from THIS workspace
+        for (file_uri, entry) in cache {
+            // Apply URI filter
+            if let Some(filter_uri) = uri_filter {
+                if !file_uri.contains(filter_uri) {
+                    continue;
+                }
+            }
+
+            // Get diagnostics array from entry
+            let diagnostics_array = entry
+                .get("diagnostics")
+                .and_then(|v| v.as_array())
+                .ok_or_else(|| anyhow::anyhow!("Invalid diagnostics format"))?;
+
+            let mut filtered_diagnostics = Vec::new();
+
+            for diagnostic in diagnostics_array {
+                // Apply severity filter
+                if let Some(filter_severity) = severity_filter {
+                    let diag_severity = diagnostic
+                        .get("severity")
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0);
+                    if diag_severity != filter_severity {
+                        continue;
+                    }
+                }
+
+                // Apply source filter
+                if let Some(filter_source) = source_filter {
+                    let diag_source = diagnostic
+                        .get("source")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    if !diag_source.contains(filter_source) {
+                        continue;
+                    }
+                }
+
+                filtered_diagnostics.push(diagnostic.clone());
+            }
+
+            // Add file entry if it has diagnostics after filtering
+            if !filtered_diagnostics.is_empty() {
+                all_diagnostics.push(serde_json::json!({
+                    "uri": file_uri,
+                    "diagnostics": filtered_diagnostics
+                }));
+            }
+        }
+
+        Ok(all_diagnostics)
+    }
+
     pub async fn handle_request(&self, request: MCPRequest) -> Result<MCPResponse> {
         info!("Handling MCP request: {}", request.method);
         debug!("Request params: {:?}", request.params);
@@ -143,7 +262,29 @@ impl MCPServer {
     async fn handle_tools_list(&self) -> Result<Value> {
         info!("Listing available tools");
 
-        let tools: Vec<Tool> = vec![];
+        let tools: Vec<Tool> = vec![
+            Tool {
+                name: "getDiagnostics".to_string(),
+                description: Some("Get LSP diagnostics (errors, warnings, hints) from the current workspace. Supports filtering by file URI, severity, and source.".to_string()),
+                input_schema: serde_json::json!({
+                    "type": "object",
+                    "properties": {
+                        "uri": {
+                            "type": "string",
+                            "description": "Filter diagnostics by file URI (partial match). Example: 'src/main.rs'"
+                        },
+                        "severity": {
+                            "type": "number",
+                            "description": "Filter by severity: 1=Error, 2=Warning, 3=Information, 4=Hint"
+                        },
+                        "source": {
+                            "type": "string",
+                            "description": "Filter by diagnostic source. Example: 'rustc', 'rust-analyzer', 'eslint'"
+                        }
+                    }
+                })
+            }
+        ];
 
         Ok(serde_json::json!({
             "tools": tools
@@ -339,23 +480,32 @@ impl MCPServer {
             }
             "getDiagnostics" => {
                 let uri = arguments.get("uri").and_then(|v| v.as_str());
+                let severity = arguments.get("severity").and_then(|v| v.as_u64());
+                let source = arguments.get("source").and_then(|v| v.as_str());
 
-                info!("Getting diagnostics for: {:?}", uri);
+                info!(
+                    "Getting diagnostics - uri: {:?}, severity: {:?}, source: {:?}",
+                    uri, severity, source
+                );
 
-                // Return JSON-stringified array of diagnostics per file
-                let response = if let Some(uri) = uri {
-                    serde_json::json!([{
-                        "uri": uri,
-                        "diagnostics": []
-                    }])
-                } else {
-                    serde_json::json!([])
-                };
-
-                vec![TextContent {
-                    type_: "text".to_string(),
-                    text: response.to_string(),
-                }]
+                // Get diagnostics from cache
+                match Self::get_diagnostics_from_cache(uri, severity, source).await {
+                    Ok(diagnostics) => {
+                        info!("Found {} diagnostic entries", diagnostics.len());
+                        vec![TextContent {
+                            type_: "text".to_string(),
+                            text: serde_json::to_string_pretty(&diagnostics)
+                                .unwrap_or_else(|_| "[]".to_string()),
+                        }]
+                    }
+                    Err(e) => {
+                        info!("Error getting diagnostics: {}", e);
+                        vec![TextContent {
+                            type_: "text".to_string(),
+                            text: format!("Error: {}", e),
+                        }]
+                    }
+                }
             }
             "checkDocumentDirty" => {
                 let file_path = arguments
