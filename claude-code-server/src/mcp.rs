@@ -104,7 +104,7 @@ impl MCPServer {
             .to_string();
 
         // Use shared utility to calculate workspace hash (same as lsp-proxy)
-        let workspace_hash = shared_utils::calculate_workspace_hash(&workspace_root);
+        let workspace_hash = claude_code_shared_utils::calculate_workspace_hash(&workspace_root);
 
         debug!("Looking for diagnostics in workspace: {}", workspace_hash);
 

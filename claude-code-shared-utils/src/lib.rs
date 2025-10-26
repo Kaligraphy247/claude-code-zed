@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 ///
 /// # Example
 /// ```
-/// use shared_utils::calculate_workspace_hash;
+/// use claude_code_shared_utils::calculate_workspace_hash;
 ///
 /// let hash = calculate_workspace_hash("/Users/james/projects/my-project");
 /// // Returns something like: "a1b2c3d4e5f6g7h8--my-project"

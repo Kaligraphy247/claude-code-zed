@@ -1,5 +1,5 @@
 [workspace]
-members = ["claude-code-extension", "claude-code-server", "lsp-proxy", "shared-utils"]
+members = ["claude-code-extension", "claude-code-server", "claude-code-lsp-proxy", "claude-code-shared-utils"]
 resolver = "2"
 
 [workspace.dependencies]

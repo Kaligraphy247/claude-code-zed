@@ -61,7 +61,7 @@ impl DiagnosticCache {
 
     pub fn set_workspace(&mut self, workspace_root: &str) -> Result<()> {
         // Use shared utility to calculate workspace hash
-        let workspace_hash = shared_utils::calculate_workspace_hash(workspace_root);
+        let workspace_hash = claude_code_shared_utils::calculate_workspace_hash(workspace_root);
 
         debug!("Workspace root: {}", workspace_root);
         debug!("Workspace hash: {}", workspace_hash);

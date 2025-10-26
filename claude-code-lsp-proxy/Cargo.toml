@@ -1,5 +1,5 @@
 [package]
-name = "lsp-proxy"
+name = "claude-code-lsp-proxy"
 version = "0.1.0"
 edition = "2021"
 
@@ -18,4 +18,4 @@ clap = { workspace = true }
 sha2 = { workspace = true }
 dirs = { workspace = true }
 walkdir = "2.4"
-shared-utils = { path = "../shared-utils" }
+claude-code-shared-utils = { path = "../claude-code-shared-utils" }
