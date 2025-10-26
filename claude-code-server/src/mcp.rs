@@ -96,7 +96,6 @@ impl MCPServer {
         severity_filter: Option<u64>,
         source_filter: Option<&str>,
     ) -> Result<Vec<Value>> {
-        use sha2::{Digest, Sha256};
         use std::fs;
 
         // Get current workspace root
@@ -104,31 +103,8 @@ impl MCPServer {
             .to_string_lossy()
             .to_string();
 
-        // Calculate workspace hash (same algorithm as lsp-proxy)
-        let mut hasher = Sha256::new();
-        hasher.update(workspace_root.as_bytes());
-        let hash = format!("{:x}", hasher.finalize());
-        let hash_prefix = &hash[..16];
-
-        // Extract and normalize workspace name
-        let workspace_name = workspace_root
-            .trim_end_matches('/')
-            .rsplit('/')
-            .next()
-            .unwrap_or("unknown");
-
-        let normalized_name: String = workspace_name
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || c == '-' || c == '_' || c == '.' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-
-        let workspace_hash = format!("{}--{}", hash_prefix, normalized_name);
+        // Use shared utility to calculate workspace hash (same as lsp-proxy)
+        let workspace_hash = shared_utils::calculate_workspace_hash(&workspace_root);
 
         debug!("Looking for diagnostics in workspace: {}", workspace_hash);
 

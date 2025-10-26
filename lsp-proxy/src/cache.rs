@@ -1,6 +1,5 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -61,33 +60,8 @@ impl DiagnosticCache {
     }
 
     pub fn set_workspace(&mut self, workspace_root: &str) -> Result<()> {
-        // Hash the workspace root path
-        let mut hasher = Sha256::new();
-        hasher.update(workspace_root.as_bytes());
-        let hash = format!("{:x}", hasher.finalize());
-        let hash_prefix = &hash[..16];
-
-        // Extract workspace name from path and normalize it
-        let workspace_name = workspace_root
-            .trim_end_matches('/')
-            .rsplit('/')
-            .next()
-            .unwrap_or("unknown");
-
-        // Normalize workspace name: replace unsupported chars with underscore
-        let normalized_name: String = workspace_name
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || c == '-' || c == '_' || c == '.' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-
-        // Format: <hash>--<normalized-name>
-        let workspace_hash = format!("{}--{}", hash_prefix, normalized_name);
+        // Use shared utility to calculate workspace hash
+        let workspace_hash = shared_utils::calculate_workspace_hash(workspace_root);
 
         debug!("Workspace root: {}", workspace_root);
         debug!("Workspace hash: {}", workspace_hash);
